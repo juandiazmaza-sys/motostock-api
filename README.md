@@ -1,161 +1,152 @@
-# MotoStock API — proyecto final
+# MotoStock API
 
-API REST de repuestos y valoraciones KM Verde. Node.js + Express 5 + MySQL 8 + `mysql2/promise`, contraseñas hasheadas con `bcrypt` y sesiones JWT. El front-end está en el repositorio separado **motostock-front**.
+API REST del proyecto final MotoStock. Permite registrar usuarios, iniciar sesión, administrar el inventario de repuestos y evaluar solicitudes de descuento del programa KM Verde.
+
+Está desarrollada con Node.js, Express y MySQL. Usa `mysql2/promise` para acceder a la base de datos, `bcrypt` para guardar los hashes de las contraseñas y JWT para autenticar las peticiones.
+
+[Página web de MotoStock en GitHub](https://github.com/juandiazmaza-sys/motostock-front-E)
 
 ## Requisitos
 
-- Node.js 22 o posterior, npm y MySQL 8.0.16 o posterior.
-- MySQL encendido. MySQL Workbench o la consola para importar el SQL.
+- Node.js 22 o posterior y npm.
+- MySQL 8.0.16 o posterior, con el servicio encendido.
+- MySQL Workbench o la consola de MySQL para ejecutar el archivo SQL.
 
-## Ejecutar
+## Cómo ejecutar la API
 
-1. Abre **motostock.sql** en Workbench y ejecútalo. Crea `motostock_final`, las tablas y 12 repuestos. No crea usuarios ni contiene contraseñas.
-2. Abre una terminal en esta carpeta:
+1. Descarga o clona este repositorio.
+2. Abre `motostock.sql` en MySQL Workbench y ejecuta el archivo completo. El script crea la base de datos `motostock_final`, sus tablas y 12 repuestos iniciales.
+3. Abre una terminal en la carpeta que contiene `package.json`. Instala las dependencias y crea tu archivo de configuración. En Windows PowerShell ejecuta:
 
-```powershell
-npm ci
-Copy-Item .env.example .env
-```
+   ```powershell
+   npm ci
+   Copy-Item .env.example .env
+   ```
 
-En Linux/macOS usa `cp .env.example .env`. Edita `.env` con tu usuario y contraseña de MySQL. Usa `DB_NAME=motostock_final`; si deseas otro nombre cambia también el SQL. Genera una clave JWT y copia el resultado en `JWT_SECRET`:
+   En Linux o macOS, el comando para copiar el archivo es `cp .env.example .env`.
 
-```powershell
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-```
+4. Abre `.env` y configura `DB_USER` y `DB_PASSWORD` con las credenciales de tu instalación de MySQL. Usa `DB_NAME=motostock_final`. En `FRONT_ORIGINS` incluye el origen del front-end, por ejemplo `http://localhost:5500`.
+5. Genera una clave para firmar los tokens y copia el resultado en `JWT_SECRET` dentro de `.env`:
 
-Los valores del archivo de ejemplo son solo una plantilla. La API rechaza la clave de ejemplo y no arranca si no puede conectarse a MySQL.
+   ```powershell
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
 
-```powershell
-npm start
-```
+6. Enciende la API y deja abierta la terminal:
 
-API: `http://localhost:3000/api`. Comprueba `GET /api/salud` (200, JSON). Para desarrollo: `npm run dev`.
+   ```powershell
+   npm start
+   ```
 
-## Primera cuenta y permisos
+7. Abre [la ruta de salud](http://localhost:3000/api/salud). Si la API está conectada a MySQL, verás esta respuesta:
 
-1. Enciende el front-end (`npm start` en su carpeta), abre `http://localhost:5500` y registra tu cuenta.
-2. En otra terminal de **este back-end**, asigna el rol administrador a esa cuenta:
+   ```json
+   {
+     "estado": "ok",
+     "baseDeDatos": "mysql"
+   }
+   ```
 
-```powershell
-npm run admin -- tu-correo@ejemplo.com
-```
+La URL base para el front-end y Postman es `http://localhost:3000/api`. El repositorio incluye `.env.example` como plantilla. Las credenciales reales se guardan en el `.env` local.
 
-3. Inicia sesión. Los administradores van a `app.html`; los clientes al catálogo. Una cuenta nueva **siempre** es cliente: no puede elegir su propio rol.
+## Cómo crear una cuenta de administrador
 
-Solo el administrador crea, modifica, elimina y valida KM Verde. Los clientes consultan el catálogo y crean/consultan sus solicitudes. No hay credenciales fijas ni un primer administrador automático.
+Las cuentas registradas desde la página reciben el rol `cliente`. Para probar el inventario y las validaciones de KM Verde:
+
+1. Inicia el front-end siguiendo las instrucciones de su repositorio.
+2. Registra una cuenta desde la página de acceso.
+3. Abre otra terminal en la carpeta de la API y ejecuta el siguiente comando con el correo que registraste:
+
+   ```powershell
+   npm run admin -- tu-correo@ejemplo.com
+   ```
+
+4. Inicia sesión con esa cuenta para entrar al inventario.
+
+El middleware consulta el rol actual del usuario en MySQL en cada petición protegida. Si cambia el rol, el nuevo permiso se aplica incluso cuando el usuario conserva el mismo token. Esto implementa el primer reto opcional del proyecto.
 
 ## Endpoints
 
-Todas las respuestas con contenido son JSON. Los errores usan `{ "message": "...", "errors": { "campo": "mensaje" } }`.
+Todas las rutas de la tabla comienzan por `/api`.
 
-| Método | URL desde `/api` | Resultado | Acceso |
+| Método | Ruta | Función | Acceso |
 | --- | --- | --- | --- |
-| POST | `/auth/registro` | 201, usuario sin contraseña | Público |
-| POST | `/auth/login` | 200, `{token, usuario}` | Público |
-| GET | `/auth/me` | 200, perfil y rol actual | JWT |
-| GET | `/repuestos` | 200, lista | Público |
-| GET | `/repuestos/:id` | 200, repuesto | Público |
-| POST | `/repuestos` | 201, repuesto y cabecera Location | JWT + admin |
-| PUT | `/repuestos/:id` | 200, reemplazo completo | JWT + admin |
-| PATCH | `/repuestos/:id` | 200, actualización parcial | JWT + admin |
-| DELETE | `/repuestos/:id` | 204, sin cuerpo | JWT + admin |
-| POST | `/km-verde` | 201, solicitud propia | JWT |
-| GET | `/km-verde` | 200, propias o todas si es admin | JWT |
-| PATCH | `/km-verde/:id/validacion` | 200, valoración definitiva | JWT + admin |
-| GET | `/km-verde/:id/cotizacion` | 200, precio/descuento/restante | Dueño o admin |
+| GET | `/salud` | Comprueba la conexión con MySQL | Público |
+| POST | `/auth/registro` | Registra una cuenta de cliente | Público |
+| POST | `/auth/login` | Inicia sesión y devuelve un token JWT | Público |
+| GET | `/auth/me` | Consulta el perfil y el rol actual | Usuario autenticado |
+| GET | `/repuestos` | Lista los repuestos | Público |
+| GET | `/repuestos/:id` | Consulta un repuesto por ID | Público |
+| POST | `/repuestos` | Crea un repuesto | Administrador |
+| PUT | `/repuestos/:id` | Reemplaza los datos completos de un repuesto | Administrador |
+| PATCH | `/repuestos/:id` | Actualiza los campos enviados, por ejemplo el stock | Administrador |
+| DELETE | `/repuestos/:id` | Elimina un repuesto | Administrador |
+| POST | `/km-verde` | Registra una solicitud de valoración | Usuario autenticado |
+| GET | `/km-verde` | Lista las solicitudes propias o todas para el administrador | Usuario autenticado |
+| PATCH | `/km-verde/:id/validacion` | Aprueba o rechaza una solicitud | Administrador |
+| GET | `/km-verde/:id/cotizacion` | Consulta el precio, el descuento y el saldo por pagar | Propietario o administrador |
 
-400: datos inválidos, duplicados o reglas del negocio; 401: token ausente/inválido/vencido o login incorrecto; 403: usuario sin permiso; 404: recurso inexistente o solicitud ajena; 500: fallo interno. El PDF incluye 403 para roles; se conserva además de los códigos mínimos del enunciado.
+Las peticiones protegidas envían el token de esta forma:
 
-Ejemplo de POST o PUT completo:
-
-```json
-{
-  "codigo": "RP-020",
-  "nombre": "Bujía de ejemplo",
-  "categoria": "Motor",
-  "marca": "NGK",
-  "modelo": "Universal",
-  "anos": "2026",
-  "descripcion": "Repuesto de demostración.",
-  "precio": 35000,
-  "stock": 10,
-  "stock_minimo": 3,
-  "imagen": "assets/img/RP-008.jpeg"
-}
+```http
+Authorization: Bearer TU_TOKEN
 ```
 
-PUT exige todos esos campos, incluida `imagen` (puede ser `""`). PATCH acepta un subconjunto no vacío, por ejemplo `{ "stock": 4 }`. IDs y fechas los genera MySQL; no se aceptan en el body.
+La API devuelve `200` en consultas y actualizaciones, `201` al crear un recurso y `204` al eliminarlo. Los datos inválidos devuelven `400`, las credenciales o tokens inválidos devuelven `401`, la falta de permisos devuelve `403` y los recursos inexistentes devuelven `404`.
 
-Ejemplo de error simultáneo:
+## Validación por campo
+
+La API devuelve los errores con el nombre de cada campo para que la página pueda mostrar el mensaje debajo del control correspondiente. Por ejemplo, si se envían un nombre vacío y un precio negativo en un `PATCH`, la respuesta incluye ambos errores:
 
 ```json
 {
   "message": "Revisa los campos del formulario.",
   "errors": {
     "nombre": "Escribe entre 1 y 150 caracteres.",
-    "precio": "Ingresa un precio entre 0 y 99.999.999,99.",
-    "stock": "Ingresa un entero entre 0 y 1.000.000."
+    "precio": "Ingresa un precio entre 0 y 99.999.999,99."
   }
 }
 ```
 
-## JWT, SQL y CORS
-
-En cada petición protegida:
-
-```http
-Authorization: Bearer TU_TOKEN
-```
-
-El token dura una hora; el cierre de sesión elimina el token del navegador. Se validan algoritmo, emisor y audiencia. El middleware obtiene el usuario y **su rol actual desde MySQL en cada petición** (reto 1 completado). Cambiar `rol` en la base tiene efecto incluso con un JWT emitido antes. Borrar un usuario también invalida su acceso.
-
-Las consultas usan parámetros `?`; las columnas editables proceden de una lista fija. El registro no permite `rol`, no devuelve hashes y verifica el límite de 72 bytes de bcrypt. El precio es DECIMAL y el descuento se calcula en el servidor.
-
-`FRONT_ORIGINS` admite una lista separada por comas. Incluye el origen exacto del front-end, por ejemplo `http://localhost:5500` y `http://127.0.0.1:5500`. CORS no sustituye la autenticación. Si cambias de puerto añade el nuevo origen y reinicia la API.
-
-Se usa SQL con mysql2 como en la actividad 6. El reto opcional de ORM **no está implementado**.
-
 ## KM Verde
 
-El cliente presenta la pieza y selecciona un repuesto nuevo; el personal recibe e inspecciona físicamente la pieza y aprueba o rechaza el descuento con motivo y estado. La aprobación se guarda en una transacción con bloqueo para impedir dos validaciones simultáneas. El descuento debe ser positivo y no superar el precio actual; las solicitudes rechazadas llevan cero. La cotización aprobada devuelve `restante = precio actual − descuento aplicado`, sin valores negativos ni saldo a favor. Si baja el precio, el descuento aplicado se limita al nuevo precio. Una solicitud ajena devuelve 404.
+El cliente selecciona un repuesto nuevo y registra la pieza usada que llevará o enviará al taller. Después de inspeccionarla, el administrador registra su condición, las observaciones y el descuento autorizado. El cliente puede consultar cuánto le queda por pagar.
 
-Esta versión registra solicitudes y cotizaciones, **no cobros, envíos, ventas ni consumo de cupones**. No permite subir fotos todavía; la inspección se hace al recibir la pieza. El carrito del catálogo es temporal. Un repuesto con solicitudes asociadas no puede eliminarse: se devuelve 400 para preservar el historial.
+Por ejemplo, si el repuesto nuevo cuesta **$85.000 COP** y se aprueba un descuento de **$15.000 COP**, la cotización muestra un saldo de **$70.000 COP**. El cálculo se realiza en la API.
 
-## Organización
+## Pruebas y colección de Postman
 
-```text
-src/
-  server.js                   arranque y conexión
-  app.js                      routers y middlewares
-  config.js / db.js            entorno y pool mysql2
-  validaciones.js / errors.js  validaciones por campo
-  routes/                     auth, repuestos, KM Verde
-  middlewares/                JWT/rol y errores
-scripts/admin.js              promoción explícita de una cuenta
-test/                         validaciones, HTTP y MySQL
-postman/                      colección importable
-motostock.sql
-.env.example
-```
-
-## Pruebas y Postman
+Para ejecutar las pruebas de validación, autenticación y CORS:
 
 ```powershell
 npm test
+```
+
+Para probar el registro, el CRUD, los permisos y KM Verde contra una base de datos MySQL de prueba, configura `.env`, importa el SQL y ejecuta:
+
+```powershell
 npm run test:mysql
 ```
 
-`npm test` ejecuta pruebas de validación, JWT, consulta de rol y CORS sin necesitar MySQL. `test:mysql` requiere `.env` y el SQL importado. Crea filas con prefijo `IT-`/`it-` y elimina solo esas filas al terminar. Verifica registro/hash/login, los seis endpoints, códigos, cambio de rol, acceso entre usuarios y el cálculo 85.000 − 15.000 = 70.000 contra MySQL real. No lo ejecutes con datos de producción.
+La colección está en `postman/MotoStock.postman_collection.json`. Para usarla:
 
-Importa `postman/MotoStock.postman_collection.json`. Cambia `email` y `password` en las variables de la colección. Ejecuta 01 (registro), promueve esa cuenta desde la terminal, después 02 (login) y el resto en orden. El login guarda `token`, POST guarda `id`, y la solicitud guarda `solicitud_id`. Las comprobaciones de Postman están incluidas; ejecutarlas en Postman en tu equipo deja la evidencia de tu entrega. Se verificaron los mismos endpoints mediante pruebas HTTP automatizadas, no con la aplicación Postman.
+1. Enciende la API e importa el archivo JSON en Postman.
+2. Configura un correo y una contraseña de prueba en las variables de la colección.
+3. Ejecuta la petición de registro.
+4. Asigna el rol administrador a ese correo con `npm run admin -- tu-correo@ejemplo.com`.
+5. Ejecuta la petición de login y continúa con las demás peticiones en orden. La colección guarda el token y los identificadores que necesitan las peticiones siguientes.
 
-## Entrega en GitHub
+## Organización del repositorio
 
-Publica **esta carpeta** como repositorio `motostock-api` y la carpeta del front como otro repositorio. Incluye código, SQL, colección, README, `.env.example` y `package-lock.json`. `.gitignore` excluye `.env`, claves y `node_modules`. En GitHub crea un repo vacío y usa sus comandos «push an existing repository». Los enlaces de ambos repositorios son los que debes entregar.
-
-## Referencias
-
-- Material adjunto de clase: *APIs y REST*, Laura Fernanda García Molina, actividades 3–6.
-- https://expressjs.com/en/guide/error-handling/
-- https://sidorares.github.io/node-mysql2/docs/documentation/promise-wrapper
-- https://github.com/kelektiv/node.bcrypt.js
+| Ruta | Contenido |
+| --- | --- |
+| `src/routes/` | Rutas de autenticación, repuestos y KM Verde |
+| `src/middlewares/` | Verificación del token, permisos y manejo de errores |
+| `src/validaciones.js` | Reglas de validación por campo |
+| `src/config.js` y `src/db.js` | Configuración y conexión con MySQL |
+| `src/app.js` y `src/server.js` | Configuración de Express y arranque de la API |
+| `scripts/admin.js` | Asignación del rol administrador |
+| `postman/` | Colección de peticiones |
+| `test/` | Pruebas automatizadas |
+| `motostock.sql` | Creación de la base de datos y datos iniciales |
+| `.env.example` | Plantilla de configuración |
