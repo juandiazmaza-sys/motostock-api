@@ -1,0 +1,26 @@
+{
+  "name": "motostock-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --env-file=.env src/server.js",
+    "dev": "node --watch --env-file=.env src/server.js",
+    "test": "node --test test/validaciones.test.js test/auth.test.js",
+    "test:mysql": "node --env-file=.env --test test/mysql.integration.js",
+    "admin": "node --env-file=.env scripts/admin.js"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.14.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.1.0"
+  }
+}
